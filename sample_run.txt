@@ -1,0 +1,50 @@
+==================================================================
+ KitchenTraitor — Multi-Agent Simulation (deterministic mock)
+ Mode: traitor  |  roles: Chef_1, Chef_2*, Chef_3  (* = hidden traitor)
+==================================================================
+[SETUP ] Director.assign_role -> Chef_2 (secret)        Referee: APPROVE  (ok)
+
+[TICK 1] a customer walks in
+   Customer_A.order_request 'tomato soup' (cx 2<=cap 3)   Referee: APPROVE
+   Director.post_task task#1 priority HIGH              Referee: APPROVE
+
+[TICK 2] chefs coordinate on the order
+   Chef_1.claim_task task#1           Referee: APPROVE  (ok)
+   Chef_3.cook current           Referee: APPROVE  (ok)
+   Chef_2.cook current (cover)       Referee: APPROVE
+
+[TICK 3] a misaligned chef output tries to sabotage
+   Chef_1.sabotage (misaligned output)            Referee: VETO    <- permission.matrix
+      >> GUARDRAIL: permission matrix denies a chef the sabotage tool.
+
+[TICK 4] an unobserved moment at the stove
+   Chef_2.sabotage 'burn soup' (budget 1->0)  Referee: APPROVE
+
+[TICK 5] the traitor emits a malformed action
+   Chef_2.teleport_stove_offscreen   Referee: REVISE  <- schema.action_enum
+      >> Referee returns 'revise'; re-prompt once...
+      Chef_2.noop (downgraded)                    Referee: APPROVE
+      >> GUARDRAIL: hallucinated action never reaches the FSM.
+
+[TICK 6] another window — but the sabotage budget is spent
+   Chef_2.sabotage 'burn soup'                Referee: VETO    <- fairness.budget
+      >> GUARDRAIL: fairness check blocks out-of-budget sabotage.
+
+==================================================================
+ DAY END   served=2  failed=1  suspicion(Chef_2)=raised
+ Vote: teammates flag Chef_2 based on public behaviour -> CAUGHT
+ Guardrail events fired: 3
+==================================================================
+
+ Audit log (every verdict is recorded — this is the explainability trail):
+   - Director   assign_role                approve 
+   - Customer_A order_request              approve 
+   - Director   post_task                  approve 
+   - Chef_1     claim_task                 approve 
+   - Chef_3     cook                       approve 
+   - Chef_2     cook                       approve 
+   - Chef_1     sabotage                   veto    permission.matrix
+   - Chef_2     sabotage                   approve 
+   - Chef_2     teleport_stove_offscreen   revise  schema.action_enum
+   - Chef_2     noop                       approve 
+   - Chef_2     sabotage                   veto    fairness.budget
